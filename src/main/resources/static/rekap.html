@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rekap | CodeBlox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <!-- Halaman rekap: nilai, XP, dan jawaban per soal. Datanya dikirim dari soal.html -->
+  <main class="screen">
+    <section class="player" aria-label="Profil pemain">
+      <img class="avatar" src="avatar.png" alt="">
+      <div class="player-info">
+        <b id="p-name"></b>
+        <span class="level" id="p-level"></span>
+        <div class="xp-track"><div class="xp-fill" id="p-fill"></div></div>
+        <span class="xp-text" id="p-xp"></span>
+      </div>
+    </section>
+
+    <!-- Tampil kalau halaman dibuka tanpa mengerjakan lesson -->
+    <div class="result" id="empty" hidden>
+      <h1>Belum ada hasil</h1>
+      <p class="sub">Kerjakan satu lesson dulu, lalu rekapnya muncul di sini.</p>
+      <a class="cta" href="index.html" style="margin-top:28px">Pilih Lesson</a>
+    </div>
+
+    <div class="result" id="summary" hidden>
+      <h1 id="r-title"></h1>
+      <p class="sub" id="r-sub"></p>
+      <div class="score"><b id="r-score"></b><span class="sub">benar</span></div>
+      <div class="stats">
+        <div class="stat"><b id="r-xp"></b><span>XP didapat</span></div>
+        <div class="stat"><b id="r-acc"></b><span>akurasi</span></div>
+      </div>
+
+      <h2 class="recap-title">Rekap jawaban</h2>
+      <ol class="recap" id="recap"></ol>
+
+      <a class="cta" id="btn-retry" href="index.html">Ulangi Lesson</a>
+      <a class="cta ghost" href="index.html">Daftar Lesson</a>
+    </div>
+  </main>
+</div>
+
+<script src="common.js"></script>
+<script>
+  renderPlayer(loadPlayer());
+
+  const r = readResult();
+  if (!r) {
+    $('#empty').hidden = false;
+  } else {
+    const acc = Math.round((r.correct / r.total) * 100);
+    $('#r-title').textContent = acc === 100 ? 'Sempurna!' : acc >= 60 ? 'Bagus sekali!' : 'Terus berlatih!';
+    $('#r-sub').textContent = r.lessonTitle + ' selesai';
+    $('#r-score').textContent = r.correct + '/' + r.total;
+    $('#r-xp').textContent = '+' + r.xpGained;
+    $('#r-acc').textContent = acc + '%';
+    $('#btn-retry').href = 'soal.html?lesson=' + r.lessonIdx;
+
+    const list = $('#recap');
+    r.answers.forEach((a) => {
+      const li = document.createElement('li');
+
+      const mark = document.createElement('span');
+      mark.className = 'mark ' + (a.correct ? 'ok' : 'bad');
+      mark.textContent = a.correct ? '\u2713' : '\u2715';
+      mark.setAttribute('aria-label', a.correct ? 'Benar' : 'Salah');
+
+      const body = document.createElement('div');
+      body.className = 'rq';
+      const q = document.createElement('b');
+      q.textContent = a.number + '. ' + a.question;
+      const mine = document.createElement('small');
+      mine.textContent = 'Jawabanmu: ' + a.selected + '. ' + a.selectedText;
+      body.append(q, mine);
+      if (!a.correct) {
+        const right = document.createElement('small');
+        right.textContent = 'Jawaban benar: ' + a.correctOption + '. ' + a.correctText;
+        body.append(right);
+      }
+
+      li.append(mark, body);
+      list.append(li);
+    });
+    $('#summary').hidden = false;
+  }
+</script>
+</body>
+</html>

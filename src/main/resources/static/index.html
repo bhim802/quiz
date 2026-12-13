@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeBlox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <!-- Halaman utama: profil pemain + daftar lesson -->
+  <main class="screen">
+    <section class="player" aria-label="Profil pemain">
+      <img class="avatar" src="avatar.png" alt="">
+      <div class="player-info">
+        <b id="p-name"></b>
+        <span class="level" id="p-level"></span>
+        <div class="xp-track"><div class="xp-fill" id="p-fill"></div></div>
+        <span class="xp-text" id="p-xp"></span>
+      </div>
+    </section>
+
+    <h1>CodeBlox</h1>
+    <p class="sub">Pilih lesson, jawab soalnya, kumpulkan XP.</p>
+    <div id="lesson-list" class="lessons" aria-live="polite"></div>
+  </main>
+</div>
+
+<script src="common.js"></script>
+<script>
+  renderPlayer(loadPlayer());
+
+  (async function init() {
+    const list = $('#lesson-list');
+    list.textContent = 'Memuat lesson…';
+    try {
+      const lessons = await loadLessons();
+      list.innerHTML = '';
+      if (!lessons.length) {
+        list.textContent = 'Belum ada soal. Tambahkan soal di backend lebih dulu.';
+        return;
+      }
+      lessons.forEach((lesson, idx) => {
+        const link = document.createElement('a');
+        link.className = 'lesson';
+        link.href = 'soal.html?lesson=' + idx;   // soal.html membaca nomor lesson dari alamat ini
+
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = idx + 1;
+
+        const info = document.createElement('span');
+        const title = document.createElement('b');
+        title.textContent = lesson.title;
+        const meta = document.createElement('span');
+        meta.className = 'meta-text';
+        meta.textContent = lesson.questions.length + ' soal, sampai ' + lesson.questions.length * XP_PER_CORRECT + ' XP';
+        info.append(title, meta);
+
+        link.append(badge, info);
+        list.append(link);
+      });
+    } catch (e) {
+      showLoadError(list, e);
+    }
+  })();
+</script>
+</body>
+</html>
