@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.belajar.quiz.model.AnswerRequest;
@@ -38,5 +39,10 @@ public class QuestionController {
     @PostMapping("/{id}/answer")
     public AnswerResult answer(@PathVariable Long id, @Valid @RequestBody AnswerRequest request) {
         return questionService.checkAnswer(id, request.getSelectedOption());
+    }
+
+    @GetMapping("/random")
+    public List<QuestionResponse> getRandom(@RequestParam(defaultValue = "10") int count) {
+        return questionService.getRandom(count);
     }
 }
