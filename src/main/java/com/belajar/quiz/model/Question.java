@@ -1,13 +1,25 @@
 package com.belajar.quiz.model;
 
+import jakarta.persistence.*;
+
+@Entity
 public class Question {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(length = 500)
     private String questionText;
     private String optionA;
     private String optionB;
     private String optionC;
     private String optionD;
     private String correctOption; // "A", "B", "C", atau "D"
+
+    @ManyToOne
+    @JoinColumn(name = "quest_id")
+    private Quest quest;
 
     public Question() {}
 
@@ -78,4 +90,11 @@ public class Question {
         this.correctOption = correctOption;
     }
 
+    public Quest getQuest() {
+        return quest;
+    }
+
+    public void setQuest(Quest quest) {
+        this.quest = quest;
+    }
 }
