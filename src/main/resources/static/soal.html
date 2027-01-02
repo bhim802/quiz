@@ -1,228 +1,161 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Soal | CodeBlox</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soal | CodeBlox</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
-  <!-- Halaman soal: dibuka dari index.html lewat soal.html?lesson=0 -->
-  <main class="screen">
-    <section class="player" aria-label="Profil pemain">
-      <img class="avatar" src="avatar.png" alt="">
-      <div class="player-info">
-        <b id="p-name"></b>
-        <span class="level" id="p-level"></span>
-        <div class="xp-track"><div class="xp-fill" id="p-fill"></div></div>
-        <span class="xp-text" id="p-xp"></span>
-      </div>
-    </section>
-
-    <div id="status" class="status">Memuat soal…</div>
-
-    <div id="quiz" hidden>
-      <div class="meta">
-        <div class="meta-left">
-          <button class="back" id="btn-quit" aria-label="Keluar dari lesson">&lsaquo;</button>
-          <span id="q-count"></span>
-        </div>
-        <span class="timer" aria-label="Waktu pengerjaan soal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <span id="timer">00:00</span>
-        </span>
-      </div>
-
-      <section class="q-card">
-        <p class="q-cat" id="q-cat"></p>
-        <h2 id="q-text"></h2>
-      </section>
-
-      <div class="options" id="options"></div>
-      <p id="feedback" role="status" aria-live="assertive"></p>
-      <button class="cta" id="btn-action" disabled>Periksa Jawaban</button>
-      <p class="hint">Tekan 1&ndash;4 atau A&ndash;D untuk memilih, lalu Enter untuk memeriksa.</p>
-    </div>
-  </main>
-</div>
-
+<nav>
+ <strong>CodeBlox</strong>
+ <a href="index.html#home">Home</a>
+ <a href="index.html#quest" class="on">Quest</a>
+ <a href="index.html#account">Account</a>
+</nav>
+<main class="screen">
+ <section class="player" aria-label="Profil pemain">
+  <img class="avatar" src="avatar.png" alt="">
+  <div class="player-info">
+   <b id="p-name"></b><span id="p-level"></span>
+   <div class="xp-track"><div class="xp-fill" id="p-fill"></div></div>
+   <span class="xp-text" id="p-xp"></span>
+  </div>
+ </section>
+ <div id="status">Memuat soal…</div>
+ <div id="quiz" hidden>
+  <div class="meta">
+   <div class="meta-left"><button class="back" id="btn-quit" aria-label="Keluar dari quest">&lsaquo;</button><span id="q-count"></span></div>
+   <span class="timer" id="timer" aria-label="Waktu pengerjaan soal">00:00</span>
+  </div>
+  <section class="q-card"><p class="q-cat" id="q-cat"></p><h2 id="q-text"></h2></section>
+  <div class="options" id="options"></div>
+  <p id="feedback" role="status" aria-live="assertive"></p>
+  <button class="cta" id="btn-action" disabled>Periksa Jawaban</button>
+  <p class="hint">Tekan 1–4 atau A–D untuk memilih, lalu Enter untuk memeriksa.</p>
+ </div>
+</main>
 <script src="common.js"></script>
 <script>
-  const LETTERS = ['A', 'B', 'C', 'D'];
-  const lessonIdx = parseInt(new URLSearchParams(location.search).get('lesson') || '0', 10);
-  const player = loadPlayer();
-  let lesson = null;
-  let state = null;
-  let timerId = null;
-  let timerStart = 0;
+const LETTERS = ['A', 'B', 'C', 'D'];
+const lessonIdx = parseInt(new URLSearchParams(location.search).get('lesson') || '0', 10);
+const player = loadPlayer();
+let lesson, state, timerId;
+renderPlayer(player);
 
-  renderPlayer(player);
+loadLessons().then((lessons) => {
+  lesson = lessons[lessonIdx];
+  if (!lesson) return location.replace('index.html');
+  state = { i: 0, correct: 0, selected: null, checked: false, answers: [] };
+  $('#status').hidden = true;
+  $('#quiz').hidden = false;
+  renderQuestion();
+}).catch((e) => showLoadError($('#status'), e));
 
-  // ====== Mulai: ambil soal dari API, pilih lesson sesuai alamat ======
-  (async function init() {
-    try {
-      const lessons = await loadLessons();
-      lesson = lessons[lessonIdx];
-      if (!lesson) { location.replace('index.html'); return; } // nomor lesson tidak valid
-      state = { i: 0, correct: 0, selected: null, checked: false, answers: [] };
-      $('#status').hidden = true;
-      $('#quiz').hidden = false;
-      renderQuestion();
-    } catch (e) {
-      showLoadError($('#status'), e);
-    }
-  })();
-
-  // ====== Timer (menghitung naik: lama mengerjakan satu soal) ======
-  function tick() {
-    const s = Math.floor((Date.now() - timerStart) / 1000);
-    $('#timer').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
-  }
-  function startTimer() {
-    stopTimer();
-    timerStart = Date.now();
-    tick();
-    timerId = setInterval(tick, 250);
-  }
-  function stopTimer() {
-    clearInterval(timerId);
-    timerId = null;
-  }
-
-  // ====== Tampilkan satu soal ======
-  function renderQuestion() {
-    const q = lesson.questions[state.i];
-    state.selected = null;
-    state.checked = false;
-
-    $('#q-count').textContent = pad(state.i + 1) + '/' + pad(lesson.questions.length);
-    $('#q-cat').textContent = TOPIC_LABEL;
-    $('#q-text').textContent = q.questionText;
-
-    const box = $('#options');
-    box.innerHTML = '';
-    LETTERS.forEach((letter) => {
-      const btn = document.createElement('button');
-      btn.className = 'option';
-      btn.dataset.opt = letter;
-      btn.textContent = letter + '. ' + q['option' + letter];
-      btn.onclick = () => selectOption(letter);
-      box.append(btn);
-    });
-
-    const fb = $('#feedback');
-    fb.className = '';
-    fb.textContent = '';
-    const action = $('#btn-action');
-    action.textContent = 'Periksa Jawaban';
-    action.disabled = true;
-    startTimer();
-  }
-
-  function selectOption(letter) {
-    if (state.checked) return;
-    state.selected = letter;
-    document.querySelectorAll('.option').forEach((el) => {
-      el.classList.toggle('selected', el.dataset.opt === letter);
-    });
-    const action = $('#btn-action');
-    action.disabled = false;
-    action.focus(); // Enter langsung memeriksa jawaban
-  }
-
-  // ====== Periksa jawaban ke backend ======
-  async function checkAnswer() {
-    const q = lesson.questions[state.i];
-    const action = $('#btn-action');
-    const fb = $('#feedback');
-    action.disabled = true;
-    try {
-      const result = await postAnswer(q.id, state.selected);
-      const right = String(result.correctOption).toUpperCase();
-      state.checked = true;
-      stopTimer();
-
-      document.querySelectorAll('.option').forEach((el) => {
-        el.disabled = true;
-        el.classList.remove('selected');
-        if (el.dataset.opt === right) el.classList.add('correct');
-        else if (el.dataset.opt === state.selected) el.classList.add('wrong');
-      });
-
-      // Catat untuk halaman rekap
-      state.answers.push({
-        number: state.i + 1,
-        question: q.questionText,
-        selected: state.selected,
-        selectedText: q['option' + state.selected],
-        correctOption: right,
-        correctText: q['option' + right],
-        correct: result.correct
-      });
-
-      if (result.correct) {
-        state.correct++;
-        gainXp(player, XP_PER_CORRECT);
-        fb.className = 'ok';
-        fb.textContent = 'Benar! +' + XP_PER_CORRECT + ' XP';
-      } else {
-        fb.className = 'bad';
-        fb.textContent = 'Kurang tepat. Jawaban yang benar: ' + right;
-      }
-      const last = state.i === lesson.questions.length - 1;
-      action.textContent = last ? 'Lihat Rekap' : 'Lanjut';
-      action.disabled = false;
-      action.focus();
-    } catch (e) {
-      fb.className = 'bad';
-      fb.textContent = e.message;
-      action.disabled = false;
-    }
-  }
-
-  function nextStep() {
-    if (state.i < lesson.questions.length - 1) {
-      state.i++;
-      renderQuestion();
-    } else {
-      finish();
-    }
-  }
-
-  // Simpan hasil, lalu pindah ke halaman rekap
-  function finish() {
-    stopTimer();
-    saveResult({
-      lessonIdx: lessonIdx,
-      lessonTitle: lesson.title,
-      topic: TOPIC_LABEL,
-      correct: state.correct,
-      total: lesson.questions.length,
-      xpGained: state.correct * XP_PER_CORRECT,
-      answers: state.answers
-    });
-    location.href = 'rekap.html';
-  }
-
-  $('#btn-action').onclick = () => (state.checked ? nextStep() : checkAnswer());
-
-  $('#btn-quit').onclick = () => {
-    if ((state.i === 0 && !state.checked) || confirm('Keluar dari lesson? Progres lesson ini akan hilang.')) {
-      location.href = 'index.html';
-    }
-  };
-
-  // Pintasan keyboard: tombol 1-4 atau A-D memilih opsi
-  document.addEventListener('keydown', (e) => {
-    if (!state || state.checked || e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toUpperCase();
-    const letter = LETTERS.includes(k) ? k : LETTERS[parseInt(e.key, 10) - 1];
-    if (letter) selectOption(letter);
+function renderQuestion() {
+  const q = lesson.questions[state.i];
+  state.selected = null;
+  state.checked = state.busy = false;
+  $('#q-count').textContent = pad(state.i + 1) + '/' + pad(lesson.questions.length);
+  $('#q-cat').textContent = TOPIC_LABEL + ' - ' + lesson.title;
+  $('#q-text').textContent = q.questionText;
+  $('#options').innerHTML = '';
+  LETTERS.forEach((letter) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.dataset.opt = letter;
+    btn.textContent = letter + '. ' + q['option' + letter];
+    btn.onclick = () => selectOption(letter);
+    $('#options').append(btn);
   });
+  $('#feedback').className = '';
+  $('#feedback').textContent = '';
+  $('#btn-action').textContent = 'Periksa Jawaban';
+  $('#btn-action').disabled = true;
+
+  clearInterval(timerId);
+  const start = Date.now();
+  const tick = () => {
+    const s = Math.floor((Date.now() - start) / 1000);
+    $('#timer').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+  };
+  tick();
+  timerId = setInterval(tick, 250);
+}
+
+function selectOption(letter) {
+  if (state.checked || state.busy) return;
+  state.selected = letter;
+  document.querySelectorAll('.option').forEach((el) => el.classList.toggle('selected', el.dataset.opt === letter));
+  $('#btn-action').disabled = false;
+  $('#btn-action').focus();
+}
+
+async function checkAnswer() {
+  const q = lesson.questions[state.i];
+  const action = $('#btn-action');
+  const fb = $('#feedback');
+  const selected = state.selected;
+  state.busy = true;
+  action.disabled = true;
+  try {
+    const result = await postAnswer(q.id, selected);
+    const right = String(result.correctOption).toUpperCase();
+    state.checked = true;
+    clearInterval(timerId);
+    document.querySelectorAll('.option').forEach((el) => {
+      el.disabled = true;
+      el.classList.remove('selected');
+      if (el.dataset.opt === right) el.classList.add('correct');
+      else if (el.dataset.opt === selected) el.classList.add('wrong');
+    });
+    state.answers.push({
+      number: state.i + 1, question: q.questionText,
+      selected, selectedText: q['option' + selected],
+      correctOption: right, correctText: q['option' + right], correct: result.correct
+    });
+    if (result.correct) {
+      state.correct++;
+      gainXp(player, XP_PER_CORRECT);
+    }
+    fb.className = result.correct ? 'ok' : 'bad';
+    fb.textContent = result.correct ? 'Benar! +' + XP_PER_CORRECT + ' XP' : 'Kurang tepat. Jawaban yang benar: ' + right;
+    action.textContent = state.i === lesson.questions.length - 1 ? 'Lihat Rekap' : 'Lanjut';
+  } catch (e) {
+    fb.className = 'bad';
+    fb.textContent = e.message;
+  }
+  state.busy = false;
+  action.disabled = false;
+  action.focus();
+}
+
+function nextStep() {
+  if (state.i < lesson.questions.length - 1) {
+    state.i++;
+    return renderQuestion();
+  }
+  saveResult({
+    lessonIdx, lessonTitle: lesson.title, topic: TOPIC_LABEL,
+    correct: state.correct, total: lesson.questions.length,
+    xpGained: state.correct * XP_PER_CORRECT, answers: state.answers
+  });
+  state = null;
+  location.href = 'rekap.html';
+}
+
+const mayLeave = () => !state || (state.i === 0 && !state.checked) || confirm('Keluar dari quest? Progres quest ini akan hilang.');
+$('#btn-action').onclick = () => (state.checked ? nextStep() : checkAnswer());
+$('#btn-quit').onclick = () => { if (mayLeave()) location.href = 'index.html#quest'; };
+document.querySelectorAll('nav a').forEach((a) => a.addEventListener('click', (e) => { if (!mayLeave()) e.preventDefault(); }));
+
+document.addEventListener('keydown', (e) => {
+  if (!state || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toUpperCase();
+  const letter = LETTERS.includes(k) ? k : LETTERS[parseInt(e.key, 10) - 1];
+  if (letter) selectOption(letter);
+});
 </script>
 </body>
 </html>

@@ -4,8 +4,9 @@
 // Kosong = API di server yang sama (file HTML ada di src/main/resources/static/).
 // Kalau membuka HTML dari Live Server, isi 'http://localhost:8080' dan aktifkan CORS di backend.
 const API_BASE = '';
-const LESSON_SIZE = 10;            // soal per lesson (sementara, sampai ada model Lesson di backend)
-const TOPIC_LABEL = 'Java Basic';  // label di kartu soal (sementara, backend belum punya topik)
+const LESSON_SIZE = 5;             // 5 soal per quest, sesuai DataSeeder
+const QUEST_TITLES = ['Function', 'Sejarah JavaScript', 'Perulangan']; // sementara, belum ada API quest
+const TOPIC_LABEL = 'JavaScript';  // label di kartu soal
 const XP_PER_CORRECT = 10;         // sementara dihitung di frontend
 
 const $ = (s) => document.querySelector(s);
@@ -28,13 +29,13 @@ const getQuestions = () => api('/api/questions');
 const postAnswer = (id, option) =>
     api('/api/questions/' + id + '/answer', { method: 'POST', body: JSON.stringify({ selectedOption: option }) });
 
-// Sementara: bagi semua soal jadi lesson per LESSON_SIZE soal.
-// Nanti ganti dengan GET /api/lessons saat Fase 3 selesai.
+// Sementara: bagi semua soal (urut id) jadi quest per LESSON_SIZE soal.
 async function loadLessons() {
-    const questions = await getQuestions();
+    const questions = (await getQuestions()).sort((a, b) => a.id - b.id);
     const lessons = [];
     for (let i = 0; i < questions.length; i += LESSON_SIZE) {
-        lessons.push({ title: 'Lesson ' + (lessons.length + 1), questions: questions.slice(i, i + LESSON_SIZE) });
+        const n = lessons.length;
+        lessons.push({ title: QUEST_TITLES[n] || 'Quest ' + (n + 1), questions: questions.slice(i, i + LESSON_SIZE) });
     }
     return lessons;
 }
@@ -55,7 +56,6 @@ function showLoadError(container, err) {
 }
 
 // ====== Data pemain (DUMMY, disimpan di browser lewat localStorage) ======
-// Login dan progres per user baru dikerjakan di Fase 4.
 // Untuk mengulang dari awal: jalankan localStorage.removeItem('codeblox_player') di Console browser.
 const PLAYER_KEY = 'codeblox_player';
 const DEFAULT_PLAYER = { name: 'Adika Sigma', level: 67, xp: 1250, xpMax: 1500 };
@@ -83,11 +83,20 @@ function gainXp(p, amount) {
     renderPlayer(p);
 }
 
-// ====== Hasil lesson: dikirim dari soal.html ke rekap.html lewat sessionStorage ======
+// ====== Hasil quest dan skor terbaik ======
 const RESULT_KEY = 'codeblox_result';
+const BEST_KEY = 'codeblox_best';
 
+function loadBest() {
+    try { return JSON.parse(localStorage.getItem(BEST_KEY)) || {}; } catch (e) { return {}; }
+}
 function saveResult(result) {
-    try { sessionStorage.setItem(RESULT_KEY, JSON.stringify(result)); } catch (e) { /* abaikan */ }
+    try {
+        sessionStorage.setItem(RESULT_KEY, JSON.stringify(result));
+        const best = loadBest();
+        best[result.lessonIdx] = Math.max(best[result.lessonIdx] || 0, result.correct);
+        localStorage.setItem(BEST_KEY, JSON.stringify(best));
+    } catch (e) { /* abaikan */ }
 }
 function readResult() {
     try { return JSON.parse(sessionStorage.getItem(RESULT_KEY)); } catch (e) { return null; }

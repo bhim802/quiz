@@ -1,72 +1,83 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CodeBlox</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeBlox</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
-  <!-- Halaman utama: profil pemain + daftar lesson -->
-  <main class="screen">
-    <section class="player" aria-label="Profil pemain">
-      <img class="avatar" src="avatar.png" alt="">
-      <div class="player-info">
-        <b id="p-name"></b>
-        <span class="level" id="p-level"></span>
-        <div class="xp-track"><div class="xp-fill" id="p-fill"></div></div>
-        <span class="xp-text" id="p-xp"></span>
-      </div>
-    </section>
-
-    <h1>CodeBlox</h1>
-    <p class="sub">Pilih lesson, jawab soalnya, kumpulkan XP.</p>
-    <div id="lesson-list" class="lessons" aria-live="polite"></div>
-  </main>
-</div>
-
+<nav>
+ <strong>CodeBlox</strong>
+ <a href="index.html#home">Home</a>
+ <a href="index.html#quest">Quest</a>
+ <a href="index.html#account">Account</a>
+</nav>
+<main class="screen">
+ <section class="player" id="card" aria-label="Profil pemain">
+  <img class="avatar" src="avatar.png" alt="">
+  <div class="player-info">
+   <b id="p-name"></b><span class="level" id="p-level"></span>
+   <div class="xp-track"><div class="xp-fill" id="p-fill"></div></div>
+   <span class="xp-text" id="p-xp"></span>
+  </div>
+ </section>
+ <div id="view"></div>
+</main>
 <script src="common.js"></script>
 <script>
-  renderPlayer(loadPlayer());
+const player = loadPlayer();
+const view = $('#view');
+let lessons = null, error = null;
 
-  (async function init() {
-    const list = $('#lesson-list');
-    list.textContent = 'Memuat lesson…';
-    try {
-      const lessons = await loadLessons();
-      list.innerHTML = '';
-      if (!lessons.length) {
-        list.textContent = 'Belum ada soal. Tambahkan soal di backend lebih dulu.';
-        return;
-      }
-      lessons.forEach((lesson, idx) => {
-        const link = document.createElement('a');
-        link.className = 'lesson';
-        link.href = 'soal.html?lesson=' + idx;   // soal.html membaca nomor lesson dari alamat ini
+function questList() {
+  const best = loadBest();
+  return '<div class="lessons">' + lessons.map((l, i) =>
+    `<a class="lesson" href="soal.html?lesson=${i}"><span class="badge">${i + 1}</span><span>
+     <b>${l.title}</b><span class="meta-text">${l.questions.length} soal, sampai ${l.questions.length * XP_PER_CORRECT} XP.
+     Skor terbaik: ${best[i] ?? 'belum ada'}</span></span></a>`).join('') + '</div>';
+}
 
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.textContent = idx + 1;
+function render() {
+  const page = location.hash.slice(1) || 'home';
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.hash === '#' + page));
+  $('#card').hidden = page !== 'home';
+  renderPlayer(player);
 
-        const info = document.createElement('span');
-        const title = document.createElement('b');
-        title.textContent = lesson.title;
-        const meta = document.createElement('span');
-        meta.className = 'meta-text';
-        meta.textContent = lesson.questions.length + ' soal, sampai ' + lesson.questions.length * XP_PER_CORRECT + ' XP';
-        info.append(title, meta);
+  if (page === 'account') {
+    view.innerHTML = `<h1>Account</h1><label for="name">Nama pemain</label>
+      <input id="name" maxlength="30"><button class="cta" id="save">Simpan nama</button><p id="msg" role="status"></p>`;
+    $('#name').value = player.name;
+    $('#save').onclick = () => {
+      player.name = $('#name').value.trim() || player.name;
+      savePlayer(player);
+      $('#name').value = player.name;
+      $('#msg').textContent = 'Nama tersimpan.';
+    };
+    return;
+  }
+  if (error) return showLoadError(view, error);
+  if (!lessons) { view.innerHTML = '<p>Memuat quest…</p>'; return; }
 
-        link.append(badge, info);
-        list.append(link);
-      });
-    } catch (e) {
-      showLoadError(list, e);
-    }
-  })();
+  if (page === 'quest') {
+    view.innerHTML = '<h1>Quest</h1><p class="sub">Pilih satu quest untuk mulai mengerjakan.</p>' + questList();
+    return;
+  }
+  const best = loadBest();
+  const next = Math.max(0, lessons.findIndex((l, i) => best[i] === undefined));
+  view.innerHTML = `<h1>CodeBlox</h1><p class="sub">Pilih quest, jawab soalnya, kumpulkan XP.</p>
+    <div class="stats">
+      <div class="stat"><b>${Object.keys(best).length}/${lessons.length}</b><span>quest selesai</span></div>
+      <div class="stat"><b>${Object.values(best).reduce((a, b) => a + b, 0)}</b><span>total skor terbaik</span></div>
+    </div>` + questList() +
+    (lessons.length ? `<a class="cta" style="text-align:center;text-decoration:none" href="soal.html?lesson=${next}">Mulai quest ${next + 1}</a>` : '<p>Belum ada soal.</p>');
+}
+
+addEventListener('hashchange', render);
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+render();
+loadLessons().then((l) => { lessons = l; }).catch((e) => { error = e; }).finally(render);
 </script>
 </body>
 </html>
